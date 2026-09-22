@@ -74,7 +74,7 @@ void es3_note_file(const wchar_t *path)
     g_fr[i][159] = 0;
 }
 
-static void fr_dump(void)
+void es3_dump_files(void)
 {
     long head = g_fr_head, k;
     fprintf(stderr, "[stall] last files opened, oldest first:\n");
@@ -201,7 +201,7 @@ static DWORD WINAPI stall_watchdog(void *unused)
                 }
             }
         }
-        fr_dump();
+        es3_dump_files();
         es3_trace_tail(60);
         fflush(stderr);
         quiet = 0;
@@ -1475,6 +1475,23 @@ static void io_board_prime(void)
                 if (InterlockedExchange(&said, 1) == 0)
                     fprintf(stderr, "[io] --io-press-at: pressing every switch "
                                     "for one second\n");
+            }
+        }
+        /* Every edge, so that testing with a person at the keyboard has
+         * something to look at: "I pressed it and nothing happened" and "I
+         * pressed it and the runtime never saw it" are different problems and
+         * look identical from the other side of the screen. */
+        {
+            static unsigned was;
+            unsigned now = in.any | (in.test << 1) | (in.service << 2) |
+                           (in.coin << 3) | (in.start << 4);
+            if (now != was) {
+                fprintf(stderr, "[input]%s%s%s%s%s x=%d y=%d\n",
+                        in.any ? " any" : "", in.start ? " start" : "",
+                        in.test ? " TEST" : "", in.service ? " service" : "",
+                        in.coin ? " COIN" : "", in.x, in.y);
+                fflush(stderr);
+                was = now;
             }
         }
         if (nb) {

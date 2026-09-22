@@ -127,6 +127,7 @@ void es3_dump_threads(void);
 /* Reports which thread is spinning when the game stops presenting. */
 void es3_start_watchdog(void);
 void es3_note_file(const wchar_t *path);
+void es3_dump_files(void);
 void es3_dump_callstack(const char *why);
 void es3_todo(uint64_t va, const char *text);
 

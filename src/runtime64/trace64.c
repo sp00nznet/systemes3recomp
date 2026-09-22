@@ -351,6 +351,35 @@ static LONG WINAPI es3_seh(EXCEPTION_POINTERS *ep)
              ep->ExceptionRecord->ExceptionAddress);
     fprintf(stderr, "\n[crash] %s\n", msg);
 
+    /* Where that is, in terms anything can be looked up with.
+     *
+     * The absolute address is useless across runs - ASLR moves this image
+     * every time - and a fault in generated C has no symbol. The RVA does not
+     * move, so it can be fed straight to a map file or dumpbin, and knowing
+     * whether the address is even OURS separates "a lifted function went
+     * wrong" from "a library we forward to went wrong", which are different
+     * investigations entirely. */
+    {
+        HMODULE self = GetModuleHandleA(NULL);
+        uint64_t at = (uint64_t)(uintptr_t)ep->ExceptionRecord->ExceptionAddress;
+        uint64_t base = (uint64_t)(uintptr_t)self;
+        MEMORY_BASIC_INFORMATION mbi;
+        char who[MAX_PATH] = "";
+        if (VirtualQuery((void *)(uintptr_t)at, &mbi, sizeof mbi) == sizeof mbi &&
+            mbi.AllocationBase)
+            GetModuleFileNameA((HMODULE)mbi.AllocationBase, who, sizeof who);
+        if (mbi.AllocationBase == (void *)self)
+            fprintf(stderr, "[crash] that is battlepods.exe + %#llx "
+                            "(this runtime or its lifted code)\n",
+                    (unsigned long long)(at - base));
+        else
+            fprintf(stderr, "[crash] that is %s + %#llx (not ours)\n",
+                    who[0] ? who : "an unknown module",
+                    mbi.AllocationBase
+                        ? (unsigned long long)(at - (uint64_t)(uintptr_t)mbi.AllocationBase)
+                        : 0ull);
+    }
+
     if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
         /* The address the guest tried to touch is the diagnosis nine times out
          * of ten: near zero is an uninitialised pointer, and a value that looks
@@ -390,7 +419,20 @@ static LONG WINAPI es3_seh(EXCEPTION_POINTERS *ep)
                 (unsigned long long)g_cur_cpu->rcx,
                 (unsigned long long)g_cur_cpu->rdx,
                 (unsigned long long)g_cur_cpu->rsp);
+    else
+        /* No CPU on this thread means no lifted code is running on it, so the
+         * fault is in something native: a library's own thread, or one of this
+         * runtime's. Worth saying outright - a reader who sees "depth 0" and
+         * no guest PC will otherwise go looking for a guest bug that is not
+         * there. */
+        fprintf(stderr, "[crash] thread %lu was NOT running lifted code - no "
+                        "CPU, no guest PC. The fault is in native code: a "
+                        "library's thread, or one of this runtime's own.\n",
+                GetCurrentThreadId());
     es3_dump_callstack("at the fault");
+    /* Which files were open, whoever faulted: it is the cheapest thing that
+     * says what the engine was doing. */
+    es3_dump_files();
     es3_trace_dump(msg);
     return EXCEPTION_EXECUTE_HANDLER;
 }

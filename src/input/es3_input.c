@@ -12,7 +12,7 @@
  *   Z                 B                    FIRE2
  *   arrow keys        left stick / d-pad   stick, and the four directions
  *   Up / Down         right/left trigger   throttle and brake
- *   T                 -                    TEST    (the operator menu)
+ *   T                 RB                   TEST    (the operator menu)
  *   S                 Back                 SERVICE
  *   5                 stick click          insert a coin
  *
@@ -89,12 +89,32 @@ static int ours_in_front(void)
 void es3_input_poll(es3_input_t *out)
 {
     static long coin_latch;
-    static int had_coin, said;
+    static int had_coin, said, said_focus;
     ES3_XInputGetState xi;
     int coin = 0;
 
     memset(out, 0, sizeof *out);
     if (input_off()) return;
+
+    /* Say why the keyboard is doing nothing, once.
+     *
+     * Every keyboard binding sits behind ours_in_front() and the pad does not,
+     * so on a machine where the game window is not focused the whole keyboard
+     * is unreachable while the pad still works - and "only the pad works"
+     * looks like a pad problem and is not. The gate itself is right: a game
+     * that reads your typing in another application is a worse bug than no
+     * keyboard. It just has to be legible. (jvs.c reached the same conclusion
+     * on the 32-bit side.) */
+    if (!said_focus && !ours_in_front()) {
+        DWORD pid = 0;
+        HWND h = GetForegroundWindow();
+        if (h) GetWindowThreadProcessId(h, &pid);
+        said_focus = 1;
+        fprintf(stderr, "[input] the keyboard is idle because a window of "
+                        "another process (%lu, this one is %lu) has the "
+                        "foreground; the pad still works\n",
+                pid, GetCurrentProcessId());
+    }
 
     if (ours_in_front()) {
         #define DOWN_(k) ((GetAsyncKeyState(k) & 0x8000) != 0)
@@ -117,6 +137,16 @@ void es3_input_poll(es3_input_t *out)
         memset(&st, 0, sizeof st);
         if (xi(0, &st) == 0) {
             WORD b = st.Gamepad.wButtons;
+            /* RB is TEST, the operator menu.
+             *
+             * It was only ever the T key, and the keyboard is gated on focus
+             * while the pad is not - so on a machine where that gate fails,
+             * the one menu that turns cabinet features off is unreachable.
+             * RB because it is the only button spare: Back+Start is the
+             * obvious chord and is the wrong answer on Windows, which takes
+             * it for the Xbox overlay so the game never sees it. The same
+             * goes for anything involving the Guide button. */
+            if (b & 0x0200) out->test = 1;       /* RB */
             if (b & 0x0010) out->start = 1;      /* Start */
             if (b & 0x0020) out->service = 1;    /* Back  */
             if (b & 0x1000) out->fire = 1;       /* A     */
