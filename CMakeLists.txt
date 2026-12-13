@@ -62,6 +62,7 @@ function(es3_runtime target generated_dir)
         "${ES3_RUNTIME_DIR}/passport.c"
         "${ES3_RUNTIME_DIR}/allnet.c"
         "${ES3_RUNTIME_DIR}/debug.c"
+        "${ES3_RUNTIME_DIR}/hostui.c"
         "${ES3_HYBRID_DIR}/hybrid.c"
     )
     target_include_directories(${target} PRIVATE

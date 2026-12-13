@@ -569,6 +569,7 @@ static void es3_no_alt_menu(HWND h)
 static void hle_create_window(CPU *c, HleId id)
 {
     int want_menu_fix = 0;
+    int pic_w = 0, pic_h = 0;   /* the picture, before the frame is added */
     if (windowed()) {
         uint32_t style = A32(3);
         int w = (int)A32(6), h = (int)A32(7), maxw, maxh;
@@ -602,6 +603,7 @@ static void hle_create_window(CPU *c, HleId id)
         {
             RECT r; r.left = 0; r.top = 0; r.right = w; r.bottom = h;
             int cw = w, ch = h;
+            pic_w = w; pic_h = h;
             static unsigned char told;
             if (AdjustWindowRectEx(&r, (DWORD)style, A32(9) != 0,
                                    (DWORD)A32(0))) {
@@ -623,7 +625,14 @@ static void hle_create_window(CPU *c, HleId id)
         want_menu_fix = 1;
     }
     hle_call_native(c, id);
-    if (want_menu_fix && c->eax) es3_no_alt_menu((HWND)(uintptr_t)c->eax);
+    if (want_menu_fix && c->eax) {
+        es3_no_alt_menu((HWND)(uintptr_t)c->eax);
+        /* The picture size, not the window size: A32(6)/A32(7) were grown by
+         * the frame above, and the menu bar wants the size the swap chain
+         * will present at. Only the game's main window gets a menu - the
+         * first one it makes that we had to reshape. */
+        es3_hostui_attach((void *)(uintptr_t)c->eax, pic_w, pic_h);
+    }
 }
 
 /* SetWindowPos(hwnd, after, x, y, cx, cy, flags) - arguments 4 and 5. */

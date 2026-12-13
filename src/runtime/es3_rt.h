@@ -103,6 +103,16 @@ void     es3_card_complete_write(uint32_t ovl, uint32_t bytes, uint32_t routine)
 void     es3_card_cancel(void);
 void     es3_card_tap(void);      /* a card held against the reader */
 
+/* The host window's menu bar - see hostui.c.
+ *
+ * es3_ui_toggle() registers something this game knows how to turn on and off;
+ * it appears as a checkbox under Debug, and the int is flipped in place when
+ * the user clicks it. Register before the window exists - the menu is built
+ * once, when the game creates it. Keeps this runtime title-agnostic: nothing
+ * in hostui.c knows what game it is hosting. */
+void     es3_ui_toggle(const char *label, int *state);
+void     es3_hostui_attach(void *hwnd, int picture_w, int picture_h);
+
 /* The accelerator and brake as 0..1, from whatever the JVS poll last read.
  * A cabinet takes these over JVS, but a title that reads its pedals from a
  * DirectInput wheel cannot: an XInput pad reports both triggers on one axis
